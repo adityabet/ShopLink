@@ -6,6 +6,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [userType, setUserType] = useState(null) // 'retailer' | 'supplier'
   const [profile, setProfile] = useState(null)
+  const [token, setToken] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -15,18 +16,21 @@ export function AuthProvider({ children }) {
       setUser(parsed.user)
       setUserType(parsed.userType)
       setProfile(parsed.profile)
+      setToken(parsed.token || null)
     }
     setLoading(false)
   }, [])
 
-  const login = (userData, type, profileData) => {
+  const login = (userData, type, profileData, authToken) => {
     setUser(userData)
     setUserType(type)
     setProfile(profileData)
+    setToken(authToken || null)
     localStorage.setItem('shoplink_user', JSON.stringify({
       user: userData,
       userType: type,
-      profile: profileData
+      profile: profileData,
+      token: authToken || null,
     }))
   }
 
@@ -34,6 +38,7 @@ export function AuthProvider({ children }) {
     setUser(null)
     setUserType(null)
     setProfile(null)
+    setToken(null)
     localStorage.removeItem('shoplink_user')
   }
 
@@ -44,7 +49,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, userType, profile, loading, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, userType, profile, token, loading, login, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   )

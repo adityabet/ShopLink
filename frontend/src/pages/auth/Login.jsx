@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { MOCK_SUPPLIERS } from '../../lib/mockData'
+import { sendOTP as apiSendOTP, verifyOTP as apiVerifyOTP } from '../../lib/api'
 import toast from 'react-hot-toast'
 import { Phone, ArrowRight, ShieldCheck } from 'lucide-react'
 
@@ -22,7 +23,9 @@ export default function Login() {
     e.preventDefault()
     if (phone.length !== 10) return toast.error('Enter valid 10-digit number')
     setLoading(true)
-    await new Promise(r => setTimeout(r, 1000))
+    try {
+      await apiSendOTP(`+91${phone}`)
+    } catch { /* backend may not be running in demo */ }
     setLoading(false)
     setStep('otp')
     toast.success('OTP sent! Use 123456 for demo')
@@ -30,10 +33,20 @@ export default function Login() {
 
   const verifyOtp = async (e) => {
     e.preventDefault()
-    if (otp !== '123456') return toast.error('Invalid OTP. Use 123456 for demo')
     setLoading(true)
-    await new Promise(r => setTimeout(r, 800))
+    try {
+      const res = await apiVerifyOTP(`+91${phone}`, otp)
+      const { token, user } = res.data
+      const profile = { name: user.name, location: user.location, phone: user.phone, categories: user.categories, category: user.category }
+      login({ phone: user.phone, uid: user.id }, user.userType, profile, token)
+      toast.success(`Welcome back, ${user.name}!`)
+      navigate(user.userType === 'retailer' ? '/retailer/dashboard' : '/supplier/dashboard')
+      setLoading(false)
+      return
+    } catch { /* fall through to demo mode */ }
 
+    // Demo fallback
+    if (otp !== '123456') { setLoading(false); return toast.error('Invalid OTP. Use 123456 for demo') }
     const demo = DEMO_ACCOUNTS.find(a => a.phone === phone)
     if (demo) {
       let profile = { name: demo.name, location: demo.location, phone: demo.phone }
@@ -42,8 +55,8 @@ export default function Login() {
         const sup = MOCK_SUPPLIERS.find(s => s.id === demo.supplierId)
         profile = { ...profile, ...sup }
       }
-      login({ phone: demo.phone, uid: `demo_${demo.phone}` }, demo.type, profile)
-      toast.success(`Welcome back, ${demo.name}!`)
+      login({ phone: demo.phone, uid: `demo_${demo.phone}` }, demo.type, profile, null)
+      toast.success(`Welcome back, ${demo.name}! (Demo mode)`)
       navigate(demo.type === 'retailer' ? '/retailer/dashboard' : '/supplier/dashboard')
     } else {
       toast.error('Account not found. Please register first.')
